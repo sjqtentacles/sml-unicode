@@ -1,5 +1,7 @@
 # sml-unicode
 
+[![CI](https://github.com/sjqtentacles/sml-unicode/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-unicode/actions/workflows/ci.yml)
+
 Pure Standard ML Unicode utilities: UTF-8 / UTF-16 codecs, canonical
 normalization (NFC / NFD), simple case folding, extended grapheme-cluster
 segmentation (UAX #29), and East-Asian display width. No FFI, no threads, no
