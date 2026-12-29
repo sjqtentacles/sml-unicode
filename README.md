@@ -5,9 +5,8 @@
 Pure Standard ML Unicode utilities: UTF-8 / UTF-16 codecs, canonical
 normalization (NFC / NFD), simple case folding, extended grapheme-cluster
 segmentation (UAX #29), and East-Asian display width. No FFI, no threads, no
-clock — every function is a deterministic transform of its input and a
-*curated subset* of the Unicode Character Database vendored as plain SML
-tables. Builds with both **MLton** and **Poly/ML**.
+clock — every function is a deterministic transform of its input and tables
+from the Unicode Character Database, version 16.0.0, vendored as SML source. Builds with both **MLton** and **Poly/ML**.
 
 Codepoints are plain `int`s (Unicode scalar values); byte strings are ordinary
 SML `string`s. The codecs map between the two.
@@ -76,40 +75,37 @@ tour (codepoints, an NFC/NFD example, and per-cluster width info).
 - **UTF-16** combines surrogate pairs on decode and emits them on encode;
   odd-length input and unpaired surrogates raise `Malformed`.
 - **Normalization** does canonical decomposition with canonical ordering
-  (NFD) and canonical composition (NFC). Compatibility forms (NFKC / NFKD) are
+  (NFD) and canonical composition (NFC). Hangul is left as it is: syllables are
+  not decomposed and jamo are not composed. Compatibility forms (NFKC / NFKD) are
   out of scope.
 - **caseFold** is *simple* (1:1) common-case folding; full folds that change
   length (e.g. `ß` → `ss`) are not performed.
-- **graphemes** implements the common UAX #29 rules: CR×LF, control breaks,
-  Hangul L/V/T sequences, Extend/ZWJ (GB9), emoji ZWJ sequences (GB11), and
-  regional-indicator pairs (GB12/13). SpacingMark and Prepend classes are
-  treated as `Other`.
-- Codepoints outside the shipped data degrade gracefully: `normalize` and
-  `caseFold` act as the identity, and `width` returns 1.
+- **graphemes** implements the UAX #29 extended grapheme cluster rules: CR×LF,
+  control breaks, Hangul L/V/T sequences, Extend/ZWJ (GB9), SpacingMark (GB9a),
+  Prepend (GB9b), Indic conjuncts (GB9c), emoji ZWJ sequences (GB11), and
+  regional-indicator pairs (GB12/13). It raises `Malformed` on invalid UTF-8.
+- **width** gives 0 to marks and format characters, 1 to control characters. It
+  looks at one codepoint at a time, so summing it over an emoji ZWJ sequence
+  gives more than the 2 columns a terminal may use.
 
 ## Scope of Unicode data shipped
 
-This library intentionally vendors a **curated subset** of the UCD rather than
-the full database (which would be a multi-megabyte generated table). The
-tables live in [`lib/.../sml-unicode/data.sml`](lib/github.com/sjqtentacles/sml-unicode/data.sml)
-as small, auditable association lists, derived where possible (the NFC
-composition table is computed at load time as the inverse of the canonical
-decompositions, so the two cannot drift).
+The tables live in [`lib/.../sml-unicode/data.sml`](lib/github.com/sjqtentacles/sml-unicode/data.sml)
+as compact text that is parsed at load time. The NFC composition table is
+computed then too, as the inverse of the canonical decompositions, so the two
+cannot drift.
 
 | Concern                     | Coverage shipped |
 | --------------------------- | ---------------- |
-| Canonical decomposition     | Latin-1 Supplement precomposed letters (U+00C0–U+00FF) + a sampling of Latin Extended-A (macron/tilde forms). |
-| Canonical combining class   | Combining Diacritical Marks used above/below/attached (subset of U+0300–U+0345). |
-| NFC composition             | Derived from the canonical decompositions above (none are composition-exclusions). |
+| Canonical decomposition     | All 2,081 mappings in `UnicodeData.txt`. Hangul syllables, which decompose by formula, are not covered. |
+| Canonical combining class   | All 934 codepoints with a non-zero class. |
+| NFC composition             | Derived from the canonical decompositions above, less the composition exclusions. |
 | Simple case fold            | ASCII A–Z, Latin-1 (U+00C0–U+00DE), Greek (U+0391–U+03AB + final sigma), Cyrillic (U+0400–U+042F). |
-| East-Asian / display width  | Range-based: combining & zero-width → 0; Hangul, Kana, CJK ideographs (incl. Ext A/B), fullwidth forms, and emoji/pictographs → 2; everything else → 1. |
-| Grapheme break property     | Range-based classification covering CR/LF/Control, Extend (combining marks, ZWNJ, variation selectors, emoji modifiers, tags), ZWJ, Regional Indicators, Hangul L/V/T/LV/LVT, and Extended_Pictographic. |
+| East-Asian / display width  | East_Asian_Width W and F (CJK, Kana, Hangul, fullwidth forms, most emoji) → 2; General_Category Mn, Me and Cf (except U+00AD) and conjoining Hangul vowels and trailing consonants → 0; everything else → 1. |
+| Grapheme break property     | Complete Grapheme_Cluster_Break, Extended_Pictographic, and the consonants and linkers of Indic_Conjunct_Break. |
 
-The shipped data covers at least the BMP common ranges plus every codepoint
-exercised by the test suite (`test/test.sml`). If your application needs a
-wider range (e.g. full Latin Extended decomposition, Hebrew/Arabic combining
-classes, or NFKC), extend `data.sml` — the algorithms are table-driven and
-need no other changes.
+Case folding is the one operation still limited to the ranges above; other
+codepoints are returned unchanged.
 
 ## Installation
 
