@@ -207,6 +207,11 @@ struct
       val () = Harness.checkIntList "Hangul L V T, LV T, LVT L"
                  ([3, 2, 1, 1], sizes [0x1100, 0x1161, 0x11A8, 0xAC00, 0x11A8, 0xAC01, 0x1100])
 
+      val () = Harness.section "Not codepoints"
+      val () = Harness.checkIntList "NFC leaves any int alone"
+                 ([2147483647, 0x301, ~5, 0x301],
+                  normalize NFC [2147483647, 0x301, ~5, 0x301] handle Overflow => [])
+
       val () = Harness.section "Width by property"
       fun widths cps = List.map width cps
       val () = Harness.checkIntList "wide BMP emoji"

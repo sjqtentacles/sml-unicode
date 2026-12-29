@@ -182,7 +182,8 @@ struct
      first element is a starter, less the composition exclusions. Built once at
      load, as buckets indexed by a hash of the pair. *)
   val buckets = 2048
-  fun bucketOf (a, b) = (a * 31 + b) mod buckets
+  (* reduced first, so that no int in the input can overflow *)
+  fun bucketOf (a, b) = ((a mod buckets) * 31 + b mod buckets) mod buckets
 
   val compositionTable : ((int * int) * int) list vector =
     let
