@@ -1,8 +1,9 @@
 (* examples/demo.sml
 
    A small tour of `sml-unicode`. Built and run by `make example`. Prints the
-   codepoints of a sample string, an NFC/NFD normalization example, and the
-   grapheme clusters with their display widths. *)
+   codepoints of a sample string, normalization examples, case mappings, a
+   lossy decode of damaged input, and the grapheme clusters with their display
+   widths. *)
 
 fun hex cp =
   let
@@ -40,22 +41,52 @@ val () = line ("  NFC collapses U+0065 U+0301 -> U+00E9: "
                ^ Bool.toString (Unicode.normalize Unicode.NFC composed
                                 = [0x0043, 0x0061, 0x0066, 0x00E9]))
 
+(* Compatibility forms also replace ligatures and the like; Hangul syllables
+   split into jamo and back. *)
+val () = line ("  NFKC of the fi ligature U+FB01 : " ^ intList (Unicode.normalize Unicode.NFKC [0xFB01]))
+val () = line ("  NFD of Hangul U+D55C           : " ^ intList (Unicode.normalize Unicode.NFD [0xD55C]))
+val () = line ("  is \"Cafe\" + U+0301 in NFC?     : "
+               ^ Bool.toString (Unicode.isNormalized Unicode.NFC composed))
+
 val () = line ""
 
 (* ---- case folding ---- *)
 val () = line ("caseFold(\"STRASSE\") -> "
                ^ Unicode.encodeUtf8 (Unicode.caseFold (Unicode.decodeUtf8 "STRASSE")))
 
+(* ---- full case mappings ---- *)
+val strasse = Unicode.decodeUtf8 "Stra\195\159e"
+val odos = [0x039F, 0x0394, 0x039F, 0x03A3]            (* Greek "ODOS" in capitals *)
+val () = line ("toUpper(\"Stra\195\159e\")  -> " ^ Unicode.encodeUtf8 (Unicode.toUpper strasse))
+val () = line ("toLower(Greek ODOS) -> " ^ Unicode.encodeUtf8 (Unicode.toLower odos)
+               ^ "  (the last sigma takes its final form)")
+val () = line ("toTitle(\"it's here\") -> "
+               ^ Unicode.encodeUtf8 (Unicode.toTitle (Unicode.decodeUtf8 "it's here")))
+val () = line ("\"Stra\195\159e\" equals \"STRASSE\" without case: "
+               ^ Bool.toString (Unicode.equalsCaseless (strasse, Unicode.decodeUtf8 "STRASSE")))
+
+val () = line ""
+
+(* ---- damaged input ---- *)
+val damaged = "ok \226\130 then \255"
+val () = line ("damaged input : first bad byte at offset "
+               ^ (case Unicode.validateUtf8 damaged of
+                    SOME i => Int.toString i
+                  | NONE => "none"))
+val () = line ("decoded anyway: " ^ Unicode.encodeUtf8 (Unicode.decodeUtf8Lossy damaged))
+
 val () = line ""
 
 (* ---- grapheme clusters + width ---- *)
 val () = line "grapheme clusters (cluster : codepoints : width):"
 val clusters = Unicode.graphemes sample
-fun clusterWidth g = List.foldl (fn (c, n) => n + Unicode.width c) 0 (Unicode.decodeUtf8 g)
 val () =
   List.app
     (fn g =>
        line ("  " ^ g ^ "  : " ^ intList (Unicode.decodeUtf8 g)
-             ^ " : w=" ^ Int.toString (clusterWidth g)))
+             ^ " : w=" ^ Int.toString (Unicode.stringWidth g)))
     clusters
-val () = line ("total clusters : " ^ Int.toString (List.length clusters))
+val () = line ("total clusters : " ^ Int.toString (Unicode.graphemeCount sample))
+val () = line ("total columns  : " ^ Int.toString (Unicode.stringWidth sample))
+val () = line ("cluster starts : "
+               ^ String.concatWith " " (List.map Int.toString (Unicode.graphemeBoundaries sample)))
